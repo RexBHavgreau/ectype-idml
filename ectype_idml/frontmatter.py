@@ -371,6 +371,34 @@ def contents_page(lang):
 # order; a manuscript section's key is its title, the generated contents' CONTENTS_KEY). The
 # endorsements, half-title, title and copyright pages always come first, in that order.
 CONTENTS_KEY = "@contents"
+# Keys of the generated pages (for book settings "page_numbers", which also takes manuscript
+# sections by title).
+HALF_TITLE_KEY, TITLE_KEY, COPYRIGHT_KEY = "@half title", "@title page", "@copyright"
+# How a section's pages are numbered (book settings "page_numbers": {key: choice}).
+NUMBERING = {
+    "auto": "As usual for its kind",
+    "shown": "Numbered",
+    "hidden": "Counted, number not printed",
+    "outside": "Not counted (outside the book's numbering)",
+    "roman": "Numbered, starting again at i",
+    "arabic": "Numbered, starting again at 1",
+}
+
+
+# The same, short, for the Sections tab's column.
+NUMBERING_SHORT = {"shown": "numbered", "hidden": "counted, not printed",
+                   "outside": "not counted", "roman": "again from i", "arabic": "again from 1"}
+
+
+def auto_numbering(kind, typ):
+    """What "As usual" means for a section: endorsements stand outside the book's numbering;
+    display pages (half-title, title, copyright, dedication...) and part titles are counted
+    with no number printed; the rest are numbered."""
+    if typ == "endorsements":
+        return "outside"
+    if kind in ("display", "part"):
+        return "hidden"
+    return "shown"
 # Chicago (CMOS 1.4): dedication, epigraph, contents, lists of illustrations and tables,
 # foreword, preface, acknowledgments, (other front matter), abbreviations, contributors.
 CHICAGO_RANK = {"dedication": 0, "epigraph": 1, "display page": 2, "contents": 3,

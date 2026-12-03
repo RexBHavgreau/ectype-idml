@@ -81,6 +81,11 @@ class Block:
     valign: str = None            # e.g. "BottomAlign" (copyright page)
     est: int = None               # pages estimated for the text (set when paginating)
     fill: float = None            # how full the estimate leaves its last page (0-1)
+    key: str = None               # for the book settings (order, page numbers): None = title
+
+    @property
+    def numkey(self):
+        return self.key or self.title
 
     @property
     def kind(self):
@@ -877,9 +882,11 @@ class Exporter(StylesMixin, PaginationMixin):
         g = lambda kind, title, typ: Unit(kind, typ, title, "", -1, "generated")  # noqa: E731
         if info["half_title"]:
             blocks.append(Block(g("display", "Half title", "half title"),
-                                frontmatter.half_title(info, lang), sink=_half(self.text_height / 4)))
-        blocks.append(Block(g("display", "Title page", "title page"), frontmatter.title_page(info, lang),
-                            sink=_half(self.text_height / 5)))
+                                frontmatter.half_title(info, lang),
+                                sink=_half(self.text_height / 4), key=frontmatter.HALF_TITLE_KEY))
+        blocks.append(Block(g("display", "Title page", "title page"),
+                            frontmatter.title_page(info, lang),
+                            sink=_half(self.text_height / 5), key=frontmatter.TITLE_KEY))
         paras, cnotes = frontmatter.copyright_page(info, lang, self.profile.get("notices"))
         self.report += cnotes
         if ms_copyright:
@@ -891,6 +898,7 @@ class Exporter(StylesMixin, PaginationMixin):
                     "or as a notice." % "; ".join("\u201c%s\u201d" % x for x in left)
                     if left else ""))
         blocks.append(Block(g("display", "Copyright", "copyright"), paras, opens="next",
+                            key=frontmatter.COPYRIGHT_KEY,
                             valign="BottomAlign"))
         if extras:
             # Other lines of the manuscript's title page (a school, a place, a date) are left
@@ -908,7 +916,8 @@ class Exporter(StylesMixin, PaginationMixin):
             pages = info["contents_pages"] or frontmatter.contents_pages(
                 entries, self.geo.cpl, self.body_lead, self.text_height, sink)
             contents = Block(g("front", frontmatter.texts(lang)["contents"], "contents"),
-                             frontmatter.contents_page(lang), pages=pages, spare=0)
+                             frontmatter.contents_page(lang), pages=pages, spare=0,
+                             key=frontmatter.CONTENTS_KEY)
             prelim.append((frontmatter.CONTENTS_KEY, contents))
             self.report.append("Contents: %d page%s reserved for %d entries (change it in the "
                                "book settings). Place the contents from the Contents style."

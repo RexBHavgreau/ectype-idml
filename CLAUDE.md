@@ -43,8 +43,9 @@ DesignCraft, nor the window seen on Windows (Beaux, before or after tagging). CI
 1.1.0: jing runs with `-Djdk.xml.elementAttributeLimit=0` (newer JDKs refuse InDesign's
 200+-attribute elements).
 
-**1.2.0 (branch, not merged):** the Front Matter tab (order of the preliminary sections,
-Beaux, December 3); the leading preview as a panel inside the window (it never appeared on
+**1.2.0 (branch, not merged):** the Sections tab (Beaux, December 3: every section in print
+order with a text viewer; the preliminary sections reordered; page numbering per section,
+endorsements not counted by default); the leading preview as a panel inside the window (it never appeared on
 Windows in 1.1.0, Beaux); callback errors shown. Tested under Xvfb here; not yet seen on
 Windows.
 
@@ -113,7 +114,7 @@ Windows.
 | `ectype_idml/cli.py` | `python -m ectype_idml preflight / export / profile / convert / update` (the .exe takes the same; no arguments opens the window) |
 | `ectype_idml/gui.py` | Step 7, the window (ttk): Files, Book Details, Running Heads, Layout Profile, Style Map, Report tabs; forms declared as field tables bound to the profile and book settings; work in threads, results through a queue polled by the window |
 | `ectype_idml/gui_forms.py`, `gui_heads.py`, `gui_layout.py` | Moved out of gui.py (1.1.0): `Form` and the points helpers; `HeadsTabMixin` (Running Heads tab); `LayoutTabMixin` (Layout Profile tab, calculated margins, leading note) |
-| `ectype_idml/gui_order.py` | `OrderTabMixin` (1.2.0): the Front Matter tab, the preliminary sections in print order, moved by the user |
+| `ectype_idml/gui_order.py` | `OrderTabMixin` (1.2.0): the Sections tab: every section in print order, the text viewer, moving the preliminary sections, page numbering per section |
 | `ectype_idml/gui_book.py` | `BookTabMixin` of the window (moved out of gui.py, 0.6.0): the Book Details tab, filling from the manuscript, the notice library |
 | `ectype_idml/service.py`, `docs/ENGINE.md` | The converter as a tool for other programs (0.8.0): `convert` (JSON result), `program.json` (the .exe's location, rewritten at every start by `cli.main`), the silent daily update (`daily_check` starts a detached `update --quiet`); the contract for callers, API version 1 |
 | `ectype_idml/updates.py`, `appsettings.py` | Update check and install (as Indicat's: versioned .exe beside the running one, SHA-256 digest, Downloads fallback, older copies offered for deletion); the program's own settings.json |
@@ -345,8 +346,23 @@ Windows.
   manuscript nor endorsements: `is_prelim`); book settings `front_order` (keys; empty = as
   found), applied by `frontmatter.ordered` (a key not saved follows its predecessor as
   found; saved keys not found reported) in `Exporter._prelim_order`; `chicago_order` by
-  `CHICAGO_RANK`. Window: `gui_order.OrderTabMixin` (tab after Files; `app.unit_types`
-  from the preflight; double-click = `_edit_kind`). Keys are unit titles, like `unit_kinds`.
+  `CHICAGO_RANK`. Window: `gui_order.OrderTabMixin`, the Sections tab after Files (units
+  from `app.report.outline` with `unit_kinds` applied; double-click = `_edit_kind`, or the
+  numbering dialog in the Page numbers column). Keys are unit titles, like `unit_kinds`;
+  generated pages `frontmatter.HALF_TITLE_KEY`, `TITLE_KEY`, `COPYRIGHT_KEY`,
+  `CONTENTS_KEY` (`Block.key`, `Block.numkey`).
+- Text viewer (1.2.0): `preflight.section_text(rep, unit)` gives [(label, text)] (the
+  mapping's IDML style or why it is left out; refinements such as Body First or Bibliography
+  happen at export) from `rep.docs` / `rep.stylemap`, attributes kept on the Report but not
+  in its JSON. Generated pages show `frontmatter.half_title` etc. from `book_info`.
+- Page numbers by section (1.2.0): book settings `page_numbers` {key: `frontmatter.
+  NUMBERING` choice}; "auto" = `auto_numbering(kind, type)` (endorsements "outside",
+  display and part "hidden", else "shown"). `PaginationMixin._number_plan` gives each
+  block's section (style, start): counted sections continue, restart at the first body unit
+  or the user's i/1, resume with a set start after uncounted ("outside") pages, which have an
+  Arabic numbering of their own; `_numbering_masters` gives hidden/outside pages a copy of
+  their master without the folio (prefix N: NA-Body, NB-Opener, NC-Front...) and shown
+  display pages F-Display (folio only).
 - Errors in Tk callbacks: `App._callback_error` (root.report_callback_exception) shows them
   in a message box and the status line (1.1.1; the .exe has no console, so they were lost).
 - Headings by formatting (Beaux, 0.6.0; `formatheads.py`): the reader records each body

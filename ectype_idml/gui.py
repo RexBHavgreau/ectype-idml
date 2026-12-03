@@ -735,9 +735,6 @@ class App(BookTabMixin, HeadsTabMixin, LayoutTabMixin, OrderTabMixin):
                             if self.report is rep else None)
         # (title, kind as detected): the book settings' choices are applied when shown.
         self.units = [(u.title, kind_key(u)) for u in rep.outline.units] if rep.outline else []
-        # (title, kind, type) as detected, for the Front Matter tab.
-        self.unit_types = [(u.title, u.kind, u.type) for u in rep.outline.units] \
-            if rep.outline else []
         self._refresh_files()
         self._refresh_heads()
         self._refresh_order()
