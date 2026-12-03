@@ -28,6 +28,7 @@ from .gui_forms import (TITLE, Form, _get, _set, format_points,  # noqa: F401
                         parse_points)
 from .gui_heads import HeadsTabMixin
 from .gui_layout import LayoutTabMixin
+from .gui_order import OrderTabMixin
 from .export import ExportError, export
 from .outline import kind_key
 from .stylemap import ROLES
@@ -227,7 +228,7 @@ class StyleMappingPanel:
         self.app.mapping_changed(0)
 
 
-class App(BookTabMixin, HeadsTabMixin, LayoutTabMixin):
+class App(BookTabMixin, HeadsTabMixin, LayoutTabMixin, OrderTabMixin):
     def __init__(self, root, dnd=False):
         self.root = root
         # An error in a button's work is shown, not lost (the .exe has no console to print it).
@@ -318,6 +319,7 @@ class App(BookTabMixin, HeadsTabMixin, LayoutTabMixin):
         self.tabs = ttk.Notebook(self.root)
         self.tabs.pack(fill="both", expand=True, padx=8, pady=8)
         self._files_tab(dnd)
+        self._order_tab()
         self._book_tab()
         self._heads_tab()
         self._layout_tab()
@@ -733,8 +735,12 @@ class App(BookTabMixin, HeadsTabMixin, LayoutTabMixin):
                             if self.report is rep else None)
         # (title, kind as detected): the book settings' choices are applied when shown.
         self.units = [(u.title, kind_key(u)) for u in rep.outline.units] if rep.outline else []
+        # (title, kind, type) as detected, for the Front Matter tab.
+        self.unit_types = [(u.title, u.kind, u.type) for u in rep.outline.units] \
+            if rep.outline else []
         self._refresh_files()
         self._refresh_heads()
+        self._refresh_order()
         self._refresh_styles()
         self._margins_later()
 

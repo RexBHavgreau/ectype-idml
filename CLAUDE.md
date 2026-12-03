@@ -43,9 +43,10 @@ DesignCraft, nor the window seen on Windows (Beaux, before or after tagging). CI
 1.1.0: jing runs with `-Djdk.xml.elementAttributeLimit=0` (newer JDKs refuse InDesign's
 200+-attribute elements).
 
-**1.1.1 (branch, not merged):** the leading preview as a panel inside the window (it never
-appeared on Windows in 1.1.0, Beaux); callback errors shown. Tested under Xvfb here; not yet
-seen on Windows.
+**1.2.0 (branch, not merged):** the Front Matter tab (order of the preliminary sections,
+Beaux, December 3); the leading preview as a panel inside the window (it never appeared on
+Windows in 1.1.0, Beaux); callback errors shown. Tested under Xvfb here; not yet seen on
+Windows.
 
 **Next / open:**
 - Convert The Broken Heart again with 1.0.0 (its export failed in 0.8.0 on the long title).
@@ -112,6 +113,7 @@ seen on Windows.
 | `ectype_idml/cli.py` | `python -m ectype_idml preflight / export / profile / convert / update` (the .exe takes the same; no arguments opens the window) |
 | `ectype_idml/gui.py` | Step 7, the window (ttk): Files, Book Details, Running Heads, Layout Profile, Style Map, Report tabs; forms declared as field tables bound to the profile and book settings; work in threads, results through a queue polled by the window |
 | `ectype_idml/gui_forms.py`, `gui_heads.py`, `gui_layout.py` | Moved out of gui.py (1.1.0): `Form` and the points helpers; `HeadsTabMixin` (Running Heads tab); `LayoutTabMixin` (Layout Profile tab, calculated margins, leading note) |
+| `ectype_idml/gui_order.py` | `OrderTabMixin` (1.2.0): the Front Matter tab, the preliminary sections in print order, moved by the user |
 | `ectype_idml/gui_book.py` | `BookTabMixin` of the window (moved out of gui.py, 0.6.0): the Book Details tab, filling from the manuscript, the notice library |
 | `ectype_idml/service.py`, `docs/ENGINE.md` | The converter as a tool for other programs (0.8.0): `convert` (JSON result), `program.json` (the .exe's location, rewritten at every start by `cli.main`), the silent daily update (`daily_check` starts a detached `update --quiet`); the contract for callers, API version 1 |
 | `ectype_idml/updates.py`, `appsettings.py` | Update check and install (as Indicat's: versioned .exe beside the running one, SHA-256 digest, Downloads fallback, older copies offered for deletion); the program's own settings.json |
@@ -337,6 +339,14 @@ seen on Windows.
   its button (1.1.1: the first version, an overrideredirect Toplevel with a grab, never showed
   on Windows though CI's test created it), closed by a root `bind_all("<ButtonPress>")` click
   outside it (`_leading_click`), Esc or its Close button; `SAMPLE` text, `_try_feel`.
+- Front-matter order (1.2.0, Beaux): `frontmatter.prelims(units, contents)` gives the movable
+  preliminary sections [(key, title, type)] (display pages, then `CONTENTS_KEY` "@contents",
+  then front matter before the first chapter; not the title, copyright, contents pages of the
+  manuscript nor endorsements: `is_prelim`); book settings `front_order` (keys; empty = as
+  found), applied by `frontmatter.ordered` (a key not saved follows its predecessor as
+  found; saved keys not found reported) in `Exporter._prelim_order`; `chicago_order` by
+  `CHICAGO_RANK`. Window: `gui_order.OrderTabMixin` (tab after Files; `app.unit_types`
+  from the preflight; double-click = `_edit_kind`). Keys are unit titles, like `unit_kinds`.
 - Errors in Tk callbacks: `App._callback_error` (root.report_callback_exception) shows them
   in a message box and the status line (1.1.1; the .exe has no console, so they were lost).
 - Headings by formatting (Beaux, 0.6.0; `formatheads.py`): the reader records each body

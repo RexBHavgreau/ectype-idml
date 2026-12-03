@@ -450,8 +450,8 @@ def test_tabs_in_title_case_and_head_style():
     app, root = _app()
     try:
         names = [app.tabs.tab(t, "text") for t in app.tabs.tabs()]
-        assert names == ["Files", "Book Details", "Running Heads", "Layout Profile", "Style Map",
-                         "Report"]
+        assert names == ["Files", "Front Matter", "Book Details", "Running Heads",
+                         "Layout Profile", "Style Map", "Report"]
         app.head_case_form.vars[("running_heads", "style", "case")][0].set("title")
         app.head_style_form.vars[("running_heads", "style", "italic")][0].set(True)
         app.head_style_form.vars[("running_heads", "style", "bold")][0].set(True)
@@ -625,6 +625,43 @@ def test_leading_preview_and_margin_schemes():
         assert app.profile["page"]["margin_scheme"] == "canon"
         dlg = app._scheme_dialog(None)
         dlg.destroy()
+    finally:
+        app.quit(force=True)
+
+
+def test_front_matter_order_tab():
+    """The Front Matter tab lists the preliminary sections in print order (the fixed pages
+    first); moving one saves the order with the book and the export follows it; Manuscript
+    order clears it; a chapter made front matter joins the list."""
+    from ectype_idml import frontmatter
+    from ectype_idml.export import Exporter
+    app, root = _app()
+    try:
+        app._add(_files())
+        app.run_preflight()
+        _wait(app, root)
+        app.tabs.select(app.order_tab)
+        root.update()
+        rows = list(app.order.get_children())
+        assert rows[-2:] == [frontmatter.CONTENTS_KEY, "Preface"] and rows[0] == "@fixed0"
+        app.order.selection_set("Preface")
+        app.move_section(-1)
+        assert app.book.settings["front_order"] == ["Preface", frontmatter.CONTENTS_KEY]
+        assert list(app.order.get_children())[-2:] == ["Preface", frontmatter.CONTENTS_KEY]
+        assert app.dirty
+        ex = Exporter(app.book.files, app.profile, app.book.settings)
+        try:
+            doc = ex.build()
+            first = ["".join(r.text for r in st.paragraphs[0].runs) for st in doc.stories]
+            assert first.index("Preface") < first.index("Contents")
+        finally:
+            ex.cleanup()
+        app.manuscript_sections()
+        assert app.book.settings["front_order"] == []
+        app.set_kind("The Formula in the Prophets", "front")
+        assert "The Formula in the Prophets" in app.order.get_children()
+        app.set_kind("The Formula in the Prophets", "chapter")
+        assert "The Formula in the Prophets" not in app.order.get_children()
     finally:
         app.quit(force=True)
 

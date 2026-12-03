@@ -841,15 +841,16 @@ class Exporter(StylesMixin, PaginationMixin):
     # ---- front matter (step 6) ----
 
     def _front_matter(self, stories):
-        """The book's blocks in order: generated half-title, title and copyright pages, the
-        manuscript's display pages, the reserved contents, then front matter, text and back
-        matter. Returns [Block]."""
+        """The book's blocks in order: endorsements, the generated half-title, title and
+        copyright pages, then the preliminary sections (the manuscript's display pages, the
+        reserved contents, its front matter: in that order unless book settings "front_order"
+        puts them otherwise), then text and back matter. Returns [Block]."""
         front = self.settings.get("front", {})
         lang = self.profile["front_matter"].get("language", "en")
         info, notes = frontmatter.book_info(self.outline, front, lang)
         self.info = info
         self.report += notes
-        display, front_units, rest, praise = [], [], [], []
+        prelim, rest, praise = [], [], []
         ms_copyright, extras = [], []
         for unit, paras in stories:
             kind = unit.kind if unit else "chapter"
@@ -863,14 +864,12 @@ class Exporter(StylesMixin, PaginationMixin):
                 ms_copyright.append(unit.title)
             elif kind == "display" and unit.type == "endorsements":
                 praise.append(Block(unit, paras))
-            elif kind == "display":
-                display.append(Block(unit, paras))
             elif kind == "front" and unit.type == "contents":
                 self.report.append('The manuscript\'s own contents ("%s") was left out: its '
                                    "page numbers would be wrong. Pages are reserved for the "
                                    "contents instead." % unit.title)
-            elif kind == "front" and not rest:
-                front_units.append(Block(unit, paras))
+            elif unit and frontmatter.is_prelim(unit, bool(rest)):
+                prelim.append((unit.title, Block(unit, paras)))
             else:
                 rest.append(Block(unit, paras))
         # Endorsements come first, before the half-title (Chicago).
@@ -902,22 +901,45 @@ class Exporter(StylesMixin, PaginationMixin):
                 "Left out from the manuscript's title page: %s. If any belongs in the book "
                 "(the publisher, say), enter it in Book Details."
                 % "; ".join("\u201c%s\u201d" % t for t in lines if t))
-        blocks += display
         if info["contents"]:
             depth = self.profile["front_matter"].get("contents_depth", "chapters")
             entries = frontmatter.contents_entries(self.outline, depth)
             sink = self._opener_drop()
             pages = info["contents_pages"] or frontmatter.contents_pages(
                 entries, self.geo.cpl, self.body_lead, self.text_height, sink)
-            blocks.append(Block(g("front", frontmatter.texts(lang)["contents"], "contents"),
-                                frontmatter.contents_page(lang), pages=pages, spare=0))
+            contents = Block(g("front", frontmatter.texts(lang)["contents"], "contents"),
+                             frontmatter.contents_page(lang), pages=pages, spare=0)
+            prelim.append((frontmatter.CONTENTS_KEY, contents))
             self.report.append("Contents: %d page%s reserved for %d entries (change it in the "
                                "book settings). Place the contents from the Contents style."
                                % (pages, "" if pages == 1 else "s", len(entries)))
             self.contents_depth = depth
         else:
             self.contents_depth = None
-        return blocks + front_units + rest
+        # By default (as frontmatter.prelims): the display pages, the contents, the front
+        # matter, each in the manuscript's order.
+        rank = lambda b: 0 if b.kind == "display" else 1 if b.unit.type == "contents" \
+            and b.unit.detected_by == "generated" else 2  # noqa: E731
+        prelim.sort(key=lambda kb: rank(kb[1]))
+        return blocks + self._prelim_order(prelim) + rest
+
+    def _prelim_order(self, prelim):
+        """The preliminary sections [(key, Block)] in the order the book settings save
+        ("front_order", set in the Front Matter tab), else as found."""
+        keys = [k for k, _b in prelim]
+        order, missing = frontmatter.ordered(keys, self.settings.get("front_order"))
+        if missing:
+            self.report.append(
+                "Sections in the saved front-matter order that the manuscript no longer has "
+                "(renamed or removed?): %s. The others keep their order; check it in the Front "
+                "Matter tab." % "; ".join("\u201c%s\u201d" % k.lstrip("@") for k in missing))
+        blocks, used = [], set()
+        for k in order:
+            for n, (key, b) in enumerate(prelim):
+                if key == k and n not in used:
+                    used.add(n)
+                    blocks.append(b)
+        return blocks
 
     def _split_opening(self, paras):
         """The manuscript's own title page: title, subtitle and author lines are replaced by

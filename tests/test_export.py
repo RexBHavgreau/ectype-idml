@@ -1208,5 +1208,49 @@ def test_profile_upgrade_to_11():
         "foot_center"
 
 
+def test_front_matter_order_in_one_file():
+    """Preliminary sections found by heading style inside one file: printed as found, or in
+    the saved order (Front Matter tab), or Chicago's; a saved section no longer found is
+    reported and the rest keep their order."""
+    from ectype_idml import frontmatter
+    path = make_docx(os.path.join(TMP, "prelims.docx"), [
+        para("A Book of Covenants", "Title"),
+        para("Acknowledgments", "Heading1"), para(LONG),
+        para("Dedication", "Heading1"), para("For my teachers."),
+        para("Preface", "Heading1"), para(LONG),
+        para("Foreword", "Heading1"), para(LONG),
+        para("Chapter One", "Heading1"), para(LONG)])
+
+    def firsts(settings):
+        ex = Exporter([path], default_profile(), settings)
+        try:
+            doc = ex.build()
+            names = ["".join(r.text for r in st.paragraphs[0].runs) for st in doc.stories]
+            return names[3:8], ex.report      # after the half-title, title and copyright
+        finally:
+            ex.cleanup()
+    found, _r = firsts({})
+    assert found == ["Dedication", "Contents", "Acknowledgments", "Preface", "Foreword"]
+    keys = ["Dedication", frontmatter.CONTENTS_KEY, "Acknowledgments", "Preface", "Foreword"]
+    chicago = frontmatter.chicago_order([(k, k, t) for k, t in zip(
+        keys, ["dedication", "contents", "acknowledgments", "preface", "foreword"])])
+    got, _r = firsts({"front_order": chicago})
+    assert got == ["Dedication", "Contents", "Foreword", "Preface", "Acknowledgments"]
+    got, report = firsts({"front_order": ["Preface", "Gone", "Dedication"]})
+    # Foreword, not saved, follows Preface, the section before it as found.
+    assert got == ["Preface", "Foreword", "Dedication", "Contents", "Acknowledgments"]
+    assert any("\u201cGone\u201d" in line and "Front Matter tab" in line for line in report)
+
+
+def test_ordered():
+    from ectype_idml.frontmatter import ordered
+    keys = ["a", "b", "c", "d"]
+    assert ordered(keys, []) == (keys, [])
+    # One not saved goes after the one before it in the found order (d after c).
+    assert ordered(keys, ["c", "a"]) == (["c", "d", "a", "b"], [])
+    assert ordered(keys, ["d", "x"]) == (["a", "b", "c", "d"], ["x"])  # nothing to move
+    assert ordered(["n", "a", "b"], ["b", "a"]) == (["n", "b", "a"], [])  # new one first
+
+
 if __name__ == "__main__":
     run_tests(globals())

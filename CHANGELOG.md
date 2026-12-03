@@ -1,7 +1,14 @@
 # Changelog
 
-## 1.1.1 (not yet released)
+## 1.2.0 (not yet released)
 
+- **Front Matter tab** (Beaux): the preliminary sections (dedication, epigraph, the contents,
+  foreword, preface, acknowledgments...) listed in the order they will print, whether each
+  came as a file of its own or was found by its style or formatting inside one file. Move
+  them up and down, or put them in Chicago's order (CMOS 1.4) or back in the manuscript's;
+  the order is saved with the book. The endorsements, half-title, title and copyright pages
+  always come first. Double-click a section to change what it is. A section saved in the
+  order but no longer in the manuscript is named in the report.
 - Fixed: Preview the leading (Layout Profile > Type) showed nothing on Windows (Beaux). The
   preview was a borderless window of its own, which Windows could hide; it is now a panel
   over the program's own window, under the button, with a Close button (a click anywhere else
