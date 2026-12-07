@@ -12,10 +12,11 @@ scripts and other programs. The plan is in `PLAN.md`; keep it up to date when de
 Keep this section current: update it with every batch of work (what was done, what was
 checked and where, what's next), so a new session knows where the tool stands.
 
-**Version:** 1.1.0 (November 13: defaults from Bringhurst, margin schemes, page-number
-placing), merged; its release is published by Beaux from the tag. Earlier releases: 0.2.0
+**Version:** 1.2.0 (December 7: the Sections tab, page numbering per section, the leading
+preview fixed), in a PR for Beaux to merge and release from the tag. Earlier releases: 0.2.0
 (Oct 21, first .exe), 0.3.0, 0.4.0 (Oct 22), 0.5.0, 0.6.0, 0.7.0 (Oct 23), 0.8.0 (Oct 24),
-1.0.0 (Nov 13, the name Ectype IDML). Details in CHANGELOG.md.
+1.0.0 (Nov 13, the name Ectype IDML), 1.1.0 (Nov 13, defaults from Bringhurst). Details in
+CHANGELOG.md.
 
 | Area | State | Checked in |
 |---|---|---|
@@ -43,7 +44,7 @@ DesignCraft, nor the window seen on Windows (Beaux, before or after tagging). CI
 1.1.0: jing runs with `-Djdk.xml.elementAttributeLimit=0` (newer JDKs refuse InDesign's
 200+-attribute elements).
 
-**1.2.0 (branch, not merged):** the Sections tab (Beaux, December 3: every section in print
+**1.2.0 (PR, December 7):** the Sections tab (Beaux, December 3: every section in print
 order with a text viewer; the preliminary sections reordered; page numbering per section,
 endorsements not counted by default); the leading preview as a panel inside the window (it never appeared on
 Windows in 1.1.0, Beaux); callback errors shown. Tested under Xvfb here; not yet seen on

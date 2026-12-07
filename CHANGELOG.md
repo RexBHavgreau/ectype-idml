@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (not yet released)
+## 1.2.0 (December 7, 2026)
 
 - **Sections tab** (Beaux): every section of the book in the order it will print, with a text
   viewer: select a section to read its text, each paragraph marked with the book style it
