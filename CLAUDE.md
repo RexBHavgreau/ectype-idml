@@ -12,10 +12,11 @@ scripts and other programs. The plan is in `PLAN.md`; keep it up to date when de
 Keep this section current: update it with every batch of work (what was done, what was
 checked and where, what's next), so a new session knows where the tool stands.
 
-**Version:** 1.1.0 (November 13: defaults from Bringhurst, margin schemes, page-number
-placing), merged; its release is published by Beaux from the tag. Earlier releases: 0.2.0
+**Version:** 1.2.0 (December 7: the Sections tab, page numbering per section, the leading
+preview fixed), in a PR for Beaux to merge and release from the tag. Earlier releases: 0.2.0
 (Oct 21, first .exe), 0.3.0, 0.4.0 (Oct 22), 0.5.0, 0.6.0, 0.7.0 (Oct 23), 0.8.0 (Oct 24),
-1.0.0 (Nov 13, the name Ectype IDML). Details in CHANGELOG.md.
+1.0.0 (Nov 13, the name Ectype IDML), 1.1.0 (Nov 13, defaults from Bringhurst). Details in
+CHANGELOG.md.
 
 | Area | State | Checked in |
 |---|---|---|
@@ -42,6 +43,12 @@ under Xvfb here, CI on Windows and Linux; not yet opened in InDesign, Affinity o
 DesignCraft, nor the window seen on Windows (Beaux, before or after tagging). CI fixed in
 1.1.0: jing runs with `-Djdk.xml.elementAttributeLimit=0` (newer JDKs refuse InDesign's
 200+-attribute elements).
+
+**1.2.0 (PR, December 7):** the Sections tab (Beaux, December 3: every section in print
+order with a text viewer; the preliminary sections reordered; page numbering per section,
+endorsements not counted by default); the leading preview as a panel inside the window (it never appeared on
+Windows in 1.1.0, Beaux); callback errors shown. Tested under Xvfb here; not yet seen on
+Windows.
 
 **Next / open:**
 - Convert The Broken Heart again with 1.0.0 (its export failed in 0.8.0 on the long title).
@@ -108,6 +115,7 @@ DesignCraft, nor the window seen on Windows (Beaux, before or after tagging). CI
 | `ectype_idml/cli.py` | `python -m ectype_idml preflight / export / profile / convert / update` (the .exe takes the same; no arguments opens the window) |
 | `ectype_idml/gui.py` | Step 7, the window (ttk): Files, Book Details, Running Heads, Layout Profile, Style Map, Report tabs; forms declared as field tables bound to the profile and book settings; work in threads, results through a queue polled by the window |
 | `ectype_idml/gui_forms.py`, `gui_heads.py`, `gui_layout.py` | Moved out of gui.py (1.1.0): `Form` and the points helpers; `HeadsTabMixin` (Running Heads tab); `LayoutTabMixin` (Layout Profile tab, calculated margins, leading note) |
+| `ectype_idml/gui_order.py` | `OrderTabMixin` (1.2.0): the Sections tab: every section in print order, the text viewer, moving the preliminary sections, page numbering per section |
 | `ectype_idml/gui_book.py` | `BookTabMixin` of the window (moved out of gui.py, 0.6.0): the Book Details tab, filling from the manuscript, the notice library |
 | `ectype_idml/service.py`, `docs/ENGINE.md` | The converter as a tool for other programs (0.8.0): `convert` (JSON result), `program.json` (the .exe's location, rewritten at every start by `cli.main`), the silent daily update (`daily_check` starts a detached `update --quiet`); the contract for callers, API version 1 |
 | `ectype_idml/updates.py`, `appsettings.py` | Update check and install (as Indicat's: versioned .exe beside the running one, SHA-256 digest, Downloads fallback, older copies offered for deletion); the program's own settings.json |
@@ -329,8 +337,35 @@ DesignCraft, nor the window seen on Windows (Beaux, before or after tagging). CI
   step down), tracking 75. Greek: `greek_ratio` (omicron vs o, `fonts.glyph_top`, 85-105%),
   "Greek" at body size, "Greek N pt" in other sizes (`_greek_style`, `is_script_style`).
   Heads "none" per side. Report: `layout.page_checks` (30-45 lines, 16-page signatures).
-  Leading preview: `LayoutTabMixin.preview_leading` (overrideredirect Toplevel with a grab;
-  a click outside closes it), `SAMPLE` text, `_try_feel`.
+  Leading preview: `LayoutTabMixin.preview_leading`, a Frame `place`d over the root under
+  its button (1.1.1: the first version, an overrideredirect Toplevel with a grab, never showed
+  on Windows though CI's test created it), closed by a root `bind_all("<ButtonPress>")` click
+  outside it (`_leading_click`), Esc or its Close button; `SAMPLE` text, `_try_feel`.
+- Front-matter order (1.2.0, Beaux): `frontmatter.prelims(units, contents)` gives the movable
+  preliminary sections [(key, title, type)] (display pages, then `CONTENTS_KEY` "@contents",
+  then front matter before the first chapter; not the title, copyright, contents pages of the
+  manuscript nor endorsements: `is_prelim`); book settings `front_order` (keys; empty = as
+  found), applied by `frontmatter.ordered` (a key not saved follows its predecessor as
+  found; saved keys not found reported) in `Exporter._prelim_order`; `chicago_order` by
+  `CHICAGO_RANK`. Window: `gui_order.OrderTabMixin`, the Sections tab after Files (units
+  from `app.report.outline` with `unit_kinds` applied; double-click = `_edit_kind`, or the
+  numbering dialog in the Page numbers column). Keys are unit titles, like `unit_kinds`;
+  generated pages `frontmatter.HALF_TITLE_KEY`, `TITLE_KEY`, `COPYRIGHT_KEY`,
+  `CONTENTS_KEY` (`Block.key`, `Block.numkey`).
+- Text viewer (1.2.0): `preflight.section_text(rep, unit)` gives [(label, text)] (the
+  mapping's IDML style or why it is left out; refinements such as Body First or Bibliography
+  happen at export) from `rep.docs` / `rep.stylemap`, attributes kept on the Report but not
+  in its JSON. Generated pages show `frontmatter.half_title` etc. from `book_info`.
+- Page numbers by section (1.2.0): book settings `page_numbers` {key: `frontmatter.
+  NUMBERING` choice}; "auto" = `auto_numbering(kind, type)` (endorsements "outside",
+  display and part "hidden", else "shown"). `PaginationMixin._number_plan` gives each
+  block's section (style, start): counted sections continue, restart at the first body unit
+  or the user's i/1, resume with a set start after uncounted ("outside") pages, which have an
+  Arabic numbering of their own; `_numbering_masters` gives hidden/outside pages a copy of
+  their master without the folio (prefix N: NA-Body, NB-Opener, NC-Front...) and shown
+  display pages F-Display (folio only).
+- Errors in Tk callbacks: `App._callback_error` (root.report_callback_exception) shows them
+  in a message box and the status line (1.1.1; the .exe has no console, so they were lost).
 - Headings by formatting (Beaux, 0.6.0; `formatheads.py`): the reader records each body
   paragraph's dominant look (`Paragraph.look`, align, space_before, page_break_before).
   Candidates: body-role paragraphs of at most 15 words, no closing period unless numbered,

@@ -367,6 +367,93 @@ def contents_page(lang):
     return [Paragraph("Contents Title", [Run(texts(lang)["contents"])])]
 
 
+# The preliminary sections the user can put in order (book settings "front_order": keys in
+# order; a manuscript section's key is its title, the generated contents' CONTENTS_KEY). The
+# endorsements, half-title, title and copyright pages always come first, in that order.
+CONTENTS_KEY = "@contents"
+# Keys of the generated pages (for book settings "page_numbers", which also takes manuscript
+# sections by title).
+HALF_TITLE_KEY, TITLE_KEY, COPYRIGHT_KEY = "@half title", "@title page", "@copyright"
+# How a section's pages are numbered (book settings "page_numbers": {key: choice}).
+NUMBERING = {
+    "auto": "As usual for its kind",
+    "shown": "Numbered",
+    "hidden": "Counted, number not printed",
+    "outside": "Not counted (outside the book's numbering)",
+    "roman": "Numbered, starting again at i",
+    "arabic": "Numbered, starting again at 1",
+}
+
+
+# The same, short, for the Sections tab's column.
+NUMBERING_SHORT = {"shown": "numbered", "hidden": "counted, not printed",
+                   "outside": "not counted", "roman": "again from i", "arabic": "again from 1"}
+
+
+def auto_numbering(kind, typ):
+    """What "As usual" means for a section: endorsements stand outside the book's numbering;
+    display pages (half-title, title, copyright, dedication...) and part titles are counted
+    with no number printed; the rest are numbered."""
+    if typ == "endorsements":
+        return "outside"
+    if kind in ("display", "part"):
+        return "hidden"
+    return "shown"
+# Chicago (CMOS 1.4): dedication, epigraph, contents, lists of illustrations and tables,
+# foreword, preface, acknowledgments, (other front matter), abbreviations, contributors.
+CHICAGO_RANK = {"dedication": 0, "epigraph": 1, "display page": 2, "contents": 3,
+                "illustrations": 4, "tables": 5, "foreword": 6, "preface": 7,
+                "acknowledgments": 8, "front matter": 9, "abbreviations": 10,
+                "contributors": 11}
+
+
+def is_prelim(unit, chapters_seen):
+    """Whether a manuscript unit is a preliminary section the user can move: a display page
+    (dedication, epigraph...) or front matter before the first chapter, not the manuscript's
+    title, copyright or contents pages (replaced) nor endorsements (always first)."""
+    if unit.kind == "display":
+        return unit.type not in ("title page", "opening", "copyright", "endorsements")
+    return unit.kind == "front" and unit.type != "contents" and not chapters_seen
+
+
+def prelims(units, contents=True):
+    """[(key, title, type)] of the movable preliminary sections in the manuscript's order:
+    its display pages, then the generated contents (when on), then its front matter, as the
+    export places them by default."""
+    display, front, rest = [], [], False
+    for u in units:
+        if u.kind not in ("display", "front"):
+            rest = True
+        if not is_prelim(u, rest):
+            continue
+        (display if u.kind == "display" else front).append((u.title, u.title, u.type))
+    mid = [(CONTENTS_KEY, texts("en")["contents"], "contents")] if contents else []
+    return display + mid + front
+
+
+def chicago_order(items):
+    """Keys of prelims() items in Chicago's order (unknown kinds with other front matter)."""
+    ranked = sorted(enumerate(items), key=lambda e: (
+        CHICAGO_RANK.get(e[1][2], CHICAGO_RANK["front matter"]), e[0]))
+    return [it[0] for _n, it in ranked]
+
+
+def ordered(keys, saved):
+    """keys (the default order) put in the saved order: saved keys first, in their order; a
+    key not saved (a section new since) goes after the one before it by default. Returns
+    (keys in order, saved keys not found)."""
+    given = list(dict.fromkeys(saved or ()))
+    missing = [k for k in given if k not in keys]
+    saved = [k for k in given if k in keys]
+    out = list(saved)
+    for n, k in enumerate(keys):
+        if k in out:
+            continue
+        before = next((keys[m] for m in range(n - 1, -1, -1) if keys[m] in out), None)
+        out.insert(out.index(before) + 1 if before else 0, k)
+    return out, missing
+
+
 def contents_entries(outline, depth="chapters"):
     """(level, title) of each contents entry: the units after the contents (front matter that
     follows it, parts, chapters, back matter), and first-level sections if depth is

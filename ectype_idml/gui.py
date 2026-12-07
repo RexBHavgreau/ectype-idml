@@ -28,6 +28,7 @@ from .gui_forms import (TITLE, Form, _get, _set, format_points,  # noqa: F401
                         parse_points)
 from .gui_heads import HeadsTabMixin
 from .gui_layout import LayoutTabMixin
+from .gui_order import OrderTabMixin
 from .export import ExportError, export
 from .outline import kind_key
 from .stylemap import ROLES
@@ -227,9 +228,11 @@ class StyleMappingPanel:
         self.app.mapping_changed(0)
 
 
-class App(BookTabMixin, HeadsTabMixin, LayoutTabMixin):
+class App(BookTabMixin, HeadsTabMixin, LayoutTabMixin, OrderTabMixin):
     def __init__(self, root, dnd=False):
         self.root = root
+        # An error in a button's work is shown, not lost (the .exe has no console to print it).
+        root.report_callback_exception = self._callback_error
         self.settings = appsettings.load()
         self.book = Book()
         self.book_path = None
@@ -316,12 +319,22 @@ class App(BookTabMixin, HeadsTabMixin, LayoutTabMixin):
         self.tabs = ttk.Notebook(self.root)
         self.tabs.pack(fill="both", expand=True, padx=8, pady=8)
         self._files_tab(dnd)
+        self._order_tab()
         self._book_tab()
         self._heads_tab()
         self._layout_tab()
         self._styles_tab()
         self._report_tab()
         self._fit_window()
+
+    def _callback_error(self, exc, value, tb):
+        detail = "".join(traceback.format_exception(exc, value, tb))
+        try:
+            self.status.set("Something went wrong: %s" % value)
+        except Exception:
+            pass
+        messagebox.showerror(TITLE, "Something went wrong: %s\n\nDetails for a bug report:"
+                             "\n\n%s" % (value, detail[-1500:]), parent=self.root)
 
     def _fit_window(self):
         """Open large enough for the tallest tab and the export row (Windows scales text,
@@ -724,6 +737,7 @@ class App(BookTabMixin, HeadsTabMixin, LayoutTabMixin):
         self.units = [(u.title, kind_key(u)) for u in rep.outline.units] if rep.outline else []
         self._refresh_files()
         self._refresh_heads()
+        self._refresh_order()
         self._refresh_styles()
         self._margins_later()
 

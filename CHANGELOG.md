@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0 (December 7, 2026)
+
+- **Sections tab** (Beaux): every section of the book in the order it will print, with a text
+  viewer: select a section to read its text, each paragraph marked with the book style it
+  gets (or why it is left out), to check that the manuscript was read rightly; the pages the
+  tool makes (half-title, title, copyright, contents) show what they will hold.
+- **Order of the preliminary sections** (dedication, epigraph, the contents, foreword, preface,
+  acknowledgments...), whether each came as a file of its own or was found by its style or
+  formatting inside one file: move them up and down, or put them in Chicago's order (CMOS 1.4)
+  or back in the manuscript's; saved with the book. The endorsements, half-title, title and
+  copyright pages always come first. Double-click a section to change what it is. A section
+  saved in the order but no longer in the manuscript is named in the report.
+- **Page numbers by section:** each section can be numbered, counted with no number printed,
+  not counted at all (outside the book's numbering), or start again at i or 1 (Page
+  numbers..., or double-click its Page numbers). **Endorsements are now outside the numbering
+  by default**, so the half-title is page i (they were counted as i, ii... before).
+- Fixed: Preview the leading (Layout Profile > Type) showed nothing on Windows (Beaux). The
+  preview was a borderless window of its own, which Windows could hide; it is now a panel
+  over the program's own window, under the button, with a Close button (a click anywhere else
+  or Esc still closes it).
+- An error in anything a button starts is now shown in a message, with details for a bug
+  report, instead of passing silently (the program has no console to print it to).
+
 ## 1.1.0 (November 13, 2026)
 
 The book's defaults now follow Bringhurst's *Elements of Typographic Style* (Beaux, from his

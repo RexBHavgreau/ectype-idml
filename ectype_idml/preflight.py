@@ -111,6 +111,8 @@ def preflight(paths, profile=None, docs=None, settings=None):
     sm = StyleMap.from_profile(profile, settings)
     out = build_outline(docs, sm)
     rep.outline = out
+    # For the window's text viewer (section_text); not part of the report's JSON.
+    rep.docs, rep.stylemap = docs, sm
 
     for doc in docs:
         words = sum(len(p.text.split()) for p in doc.paragraphs)
@@ -128,6 +130,33 @@ def preflight(paths, profile=None, docs=None, settings=None):
     _page(rep, docs)
     _warnings(rep, docs)
     return rep
+
+
+SKIP_LABELS = {"skip": "(left out)", "toc": "(left out: contents)",
+               "toc_title": "(left out: contents)"}
+
+
+def section_text(rep, unit):
+    """[(label, text)] of a unit's paragraphs as read: the book style each will get (or why
+    it is left out) and its text, from the unit's heading to the next unit in its file.
+    Empty paragraphs are skipped. [] when the report has no documents (a saved report)."""
+    docs = {d.name: d for d in getattr(rep, "docs", None) or []}
+    doc = docs.get(unit.file)
+    sm = getattr(rep, "stylemap", None)
+    if doc is None or sm is None:
+        return []
+    starts = sorted(u.start for u in rep.outline.units if u.file == unit.file)
+    end = next((s for s in starts if s > unit.start), len(doc.paragraphs))
+    out = []
+    for p in doc.paragraphs[max(unit.start, 0):end]:
+        text = p.text.strip()
+        if not text:
+            continue
+        m = sm.paragraph_mapping(doc, p)
+        label = SKIP_LABELS.get(m.role) or ("(left out: contents)" if p.in_toc_field else
+                                            m.idml or "Body")
+        out.append((label, text))
+    return out
 
 
 def _styles(rep, docs, sm):

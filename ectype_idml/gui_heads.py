@@ -165,5 +165,6 @@ class HeadsTabMixin:
             kinds[title] = key
         self.dirty = True
         self._refresh_heads()
+        self._refresh_order()
 
     # ---- style map ----

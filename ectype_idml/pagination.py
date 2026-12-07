@@ -20,6 +20,8 @@ class Alert(str):
 def _has_script(text):
     return any(is_hebrew(c) or is_greek(c) for c in text or "")
 
+import copy
+
 from . import fonts, frontmatter, layout, textcase
 from .docx_reader import is_greek, is_hebrew
 from .layout import _half
@@ -106,6 +108,7 @@ class PaginationMixin:
         script_heads = []           # (marker, part title or None, pages) for R masters
         long_heads = []
         self._sinks(blocks)
+        plan = self._number_plan(blocks, placed, first_body, count)
         for n, (b, pl) in enumerate(zip(blocks, placed)):
             pages = list(range(pl.start, pl.start + pl.pages))
             doc.stories.append(Story(b.paras, pages, linked=True,
@@ -115,10 +118,9 @@ class PaginationMixin:
             if marker and self._too_long(marker):
                 long_heads.append(marker)
             body = first_body is not None and n >= first_body
-            start = 1 if n == 0 or n == first_body else None
             # A blank verso before a unit belongs to the section before it.
-            doc.sections.append(Section(pl.start, marker=marker,
-                                        numbering="Arabic" if body else "LowerRoman",
+            _shown, numbering, start = plan[n]
+            doc.sections.append(Section(pl.start, marker=marker, numbering=numbering,
                                         start=start))
             if b.kind == "part":
                 part = self._short(b.title)
@@ -137,6 +139,7 @@ class PaginationMixin:
             doc.sections = [Section(0, start=1)]
         self._masters(part_masters)
         self._script_head_masters(script_heads, masters)
+        self._numbering_masters(plan, placed, count, masters)
         if long_heads:
             self.report.append("Running heads too long for the page: %s. Give these a short "
                                "title in the book settings." % "; ".join(
@@ -173,6 +176,76 @@ class PaginationMixin:
             % (m["top"] / 72, m["bottom"] / 72, m["inside"] / 72, m["outside"] / 72, g.lines,
                self.body_lead, round(g.cpl)))
         return doc.page_count
+
+    def _number_plan(self, blocks, placed, first_body, count):
+        """[(shown, numbering style, start)] for each block's section, from book settings
+        "page_numbers" ({key: frontmatter.NUMBERING choice}; "auto" by kind,
+        frontmatter.auto_numbering). Shown: "shown", "hidden" (counted, no number printed)
+        or "outside" (a numbering of its own, e.g. endorsements, so the half-title is i).
+        Counted sections continue the numbering; it restarts at 1 in arabic with the first
+        chapter (or part), at i or 1 where the user says, and after uncounted pages it resumes
+        where it left off (a set start: pages InDesign adds to the uncounted pages don't
+        shift it)."""
+        choices = (getattr(self, "settings", None) or {}).get("page_numbers") or {}
+        out, style, counted, resume, pending = [], "LowerRoman", 0, True, None
+        for n, (b, pl) in enumerate(zip(blocks, placed)):
+            choice = choices.get(b.numkey, "auto")
+            if choice not in frontmatter.NUMBERING:
+                choice = "auto"
+            unit = b.unit
+            auto = frontmatter.auto_numbering(b.kind, unit.type if unit else "chapter")
+            shown = auto if choice in ("auto", "roman", "arabic") else choice
+            restart = {"roman": "LowerRoman", "arabic": "Arabic"}.get(choice)
+            if n == first_body and not restart:
+                restart = "Arabic"
+            end = placed[n + 1].start if n + 1 < len(placed) else count
+            if shown == "outside":
+                # Its own numbering, printed nowhere; a restart waits for the next counted.
+                out.append(("outside", "Arabic", None if out and out[-1][0] == "outside"
+                            else 1))
+                pending = restart or pending
+                resume = True
+                continue
+            restart = restart or pending
+            pending = None
+            if restart:
+                style, counted, start = restart, 0, 1
+            else:
+                start = counted + 1 if resume else None
+            resume = False
+            counted += end - pl.start
+            out.append((shown, style, start))
+        return out
+
+    def _numbering_masters(self, plan, placed, count, masters):
+        """Pages of sections numbered but shown with no number get a copy of their master
+        without the folio (N...); display pages (no frames) whose number is to be printed
+        get F-Display, which has only the folio."""
+        doc = self.doc
+        made = {m.name: m for m in doc.masters}
+        for n, ((shown, _style, _start), pl) in enumerate(zip(plan, placed)):
+            end = placed[n + 1].start if n + 1 < len(placed) else count
+            for i in range(pl.start, end):
+                name = masters.get(i)
+                if not name or name == "E-Blank":
+                    continue
+                if shown == "shown" and name == "D-Display":
+                    if "F-Display" not in made:
+                        made["F-Display"] = Master("F", "Display", frames=[
+                            f for f in self._master_frames(False) if f.key == "folio"])
+                        doc.masters.append(made["F-Display"])
+                    masters[i] = "F-Display"
+                elif shown != "shown" and name != "D-Display":
+                    base = made.get(name)
+                    if base is None or not any(f.key == "folio" for f in base.frames):
+                        continue
+                    copy_name = "N" + name
+                    if copy_name not in made:
+                        made[copy_name] = Master(
+                            "N" + base.prefix, base.base,
+                            frames=[copy.deepcopy(f) for f in base.frames if f.key != "folio"])
+                        doc.masters.append(made[copy_name])
+                    masters[i] = copy_name
 
     def _spare(self):
         try:

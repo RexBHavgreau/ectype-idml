@@ -450,8 +450,8 @@ def test_tabs_in_title_case_and_head_style():
     app, root = _app()
     try:
         names = [app.tabs.tab(t, "text") for t in app.tabs.tabs()]
-        assert names == ["Files", "Book Details", "Running Heads", "Layout Profile", "Style Map",
-                         "Report"]
+        assert names == ["Files", "Sections", "Book Details", "Running Heads",
+                         "Layout Profile", "Style Map", "Report"]
         app.head_case_form.vars[("running_heads", "style", "case")][0].set("title")
         app.head_style_form.vars[("running_heads", "style", "italic")][0].set(True)
         app.head_style_form.vars[("running_heads", "style", "bold")][0].set(True)
@@ -594,6 +594,18 @@ def test_leading_preview_and_margin_schemes():
         app._try_feel("open")
         assert app.pvar(("leading", "feel")).get() == "open"
         assert "pt on 14 pt leading" in app.leading_caption.get()
+        # A panel inside the window, visible, under its button.
+        panel = app.leading_popup
+        assert panel.winfo_toplevel() is root and panel.winfo_ismapped()
+        assert panel.winfo_rooty() > app.leading_button.winfo_rooty()
+        # A click inside it keeps it; a click elsewhere closes it.
+        inner = app.leading_canvas
+        app._leading_click(type("E", (), {"widget": inner})())
+        assert app.leading_popup is panel
+        app._leading_click(type("E", (), {"widget": app.leading_button})())
+        assert app.leading_popup is None
+        app.preview_leading()
+        root.update()
         app.close_leading_preview()
         assert app.leading_popup is None
 
@@ -616,6 +628,78 @@ def test_leading_preview_and_margin_schemes():
     finally:
         app.quit(force=True)
 
+
+def test_sections_tab():
+    """The Sections tab lists every section in print order: the generated pages, the movable
+    preliminary sections between the lines, then the text, then the replaced title page.
+    Moving one saves the order with the book and the export follows it; Manuscript order
+    clears it; a chapter made front matter joins the movable ones. Selecting a section shows
+    its text with each paragraph's style; generated pages show what will be made. Page
+    numbers chosen per section reach the export."""
+    from ectype_idml import frontmatter
+    from ectype_idml.export import Exporter
+    from ectype_idml.idml.writer import page_names
+    app, root = _app()
+    try:
+        app._add(_files())
+        app.run_preflight()
+        _wait(app, root)
+        app.tabs.select(app.order_tab)
+        root.update()
+        rows = list(app.order.get_children())
+        assert rows[:4] == [frontmatter.HALF_TITLE_KEY, frontmatter.TITLE_KEY,
+                            frontmatter.COPYRIGHT_KEY, "@line1"]
+        assert rows[4:7] == [frontmatter.CONTENTS_KEY, "Preface", "@line2"]
+        titles = [app.order.set(r, "section") for r in rows[7:]]
+        assert titles == ["The Formula in the Prophets", "Covenant and Community",
+                          "Bibliography", "(title page)"]
+        assert app.order.set(rows[-1], "what") == "replaced: title page"
+        # The viewer: a chapter's paragraphs with their styles; a made page's text.
+        app.order.selection_set(rows[7])
+        root.update()
+        text = app.section_view.get("1.0", "end")
+        assert text.startswith("Chapter Title\nThe Formula in the Prophets\nEpigraph\n")
+        assert "Block Quote" not in text and "Body" in text
+        app.order.selection_set(frontmatter.TITLE_KEY)
+        root.update()
+        assert "Book Title\nThe Covenant Formula" in app.section_view.get("1.0", "end")
+        app.order.selection_set(frontmatter.CONTENTS_KEY)
+        root.update()
+        assert "Contents 1\nPreface" in app.section_view.get("1.0", "end")
+        # Moving.
+        app.order.selection_set("Preface")
+        app.move_section(-1)
+        assert app.book.settings["front_order"] == ["Preface", frontmatter.CONTENTS_KEY]
+        assert list(app.order.get_children())[4:6] == ["Preface", frontmatter.CONTENTS_KEY]
+        assert app.dirty
+        # Page numbers: the preface not counted; the dialog offers every choice.
+        dlg = app.numbering_dialog("Preface")
+        dlg.destroy()
+        app.set_numbering("Preface", "outside")
+        assert app.order.set("Preface", "numbers") == "Not counted"
+        assert app.order.set(frontmatter.TITLE_KEY, "numbers") == "Counted, not printed (usual)"
+        ex = Exporter(app.book.files, app.profile, app.book.settings)
+        try:
+            doc = ex.build()
+            first = ["".join(r.text for r in st.paragraphs[0].runs) for st in doc.stories]
+            assert first.index("Preface") < first.index("Contents")
+            pages = {st.paragraphs[0].runs[0].text: st.pages[0] for st in doc.stories
+                     if st.paragraphs and st.paragraphs[0].runs}
+            names = page_names(doc)
+            # Half-title i, title iii; the preface outside; contents goes on as if it weren't.
+            assert names[pages["Contents"]] == "v"
+        finally:
+            ex.cleanup()
+        app.set_numbering("Preface", "auto")
+        assert "page_numbers" in app.book.settings and not app.book.settings["page_numbers"]
+        app.manuscript_sections()
+        assert app.book.settings["front_order"] == []
+        app.set_kind("The Formula in the Prophets", "front")
+        assert "The Formula in the Prophets" in app.order.get_children()
+        app.set_kind("The Formula in the Prophets", "chapter")
+        assert "The Formula in the Prophets" not in app.order.get_children()
+    finally:
+        app.quit(force=True)
 
 if __name__ == "__main__":
     if not HAVE_TK:

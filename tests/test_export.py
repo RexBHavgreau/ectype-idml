@@ -1208,5 +1208,92 @@ def test_profile_upgrade_to_11():
         "foot_center"
 
 
+def test_front_matter_order_in_one_file():
+    """Preliminary sections found by heading style inside one file: printed as found, or in
+    the saved order (Front Matter tab), or Chicago's; a saved section no longer found is
+    reported and the rest keep their order."""
+    from ectype_idml import frontmatter
+    path = make_docx(os.path.join(TMP, "prelims.docx"), [
+        para("A Book of Covenants", "Title"),
+        para("Acknowledgments", "Heading1"), para(LONG),
+        para("Dedication", "Heading1"), para("For my teachers."),
+        para("Preface", "Heading1"), para(LONG),
+        para("Foreword", "Heading1"), para(LONG),
+        para("Chapter One", "Heading1"), para(LONG)])
+
+    def firsts(settings):
+        ex = Exporter([path], default_profile(), settings)
+        try:
+            doc = ex.build()
+            names = ["".join(r.text for r in st.paragraphs[0].runs) for st in doc.stories]
+            return names[3:8], ex.report      # after the half-title, title and copyright
+        finally:
+            ex.cleanup()
+    found, _r = firsts({})
+    assert found == ["Dedication", "Contents", "Acknowledgments", "Preface", "Foreword"]
+    keys = ["Dedication", frontmatter.CONTENTS_KEY, "Acknowledgments", "Preface", "Foreword"]
+    chicago = frontmatter.chicago_order([(k, k, t) for k, t in zip(
+        keys, ["dedication", "contents", "acknowledgments", "preface", "foreword"])])
+    got, _r = firsts({"front_order": chicago})
+    assert got == ["Dedication", "Contents", "Foreword", "Preface", "Acknowledgments"]
+    got, report = firsts({"front_order": ["Preface", "Gone", "Dedication"]})
+    # Foreword, not saved, follows Preface, the section before it as found.
+    assert got == ["Preface", "Foreword", "Dedication", "Contents", "Acknowledgments"]
+    assert any("\u201cGone\u201d" in line and "Front Matter tab" in line for line in report)
+
+
+def test_ordered():
+    from ectype_idml.frontmatter import ordered
+    keys = ["a", "b", "c", "d"]
+    assert ordered(keys, []) == (keys, [])
+    # One not saved goes after the one before it in the found order (d after c).
+    assert ordered(keys, ["c", "a"]) == (["c", "d", "a", "b"], [])
+    assert ordered(keys, ["d", "x"]) == (["a", "b", "c", "d"], ["x"])  # nothing to move
+    assert ordered(["n", "a", "b"], ["b", "a"]) == (["n", "b", "a"], [])  # new one first
+
+
+def test_page_numbering_by_section():
+    """Endorsements stand outside the book's numbering by default (the half-title is i);
+    a section can be counted with no number printed (a copy of its master without the
+    folio), numbered where it usually isn't (F-Display), or start again at i or 1; the
+    sections keep validating."""
+    from idml_check import check
+    from ectype_idml import frontmatter
+    from ectype_idml.idml.writer import page_names, write_idml
+    path = make_docx(os.path.join(TMP, "numbering.docx"), [
+        para("Endorsements", "Heading1"), para("\u201cA fine book.\u201d \u2014 A. Reader"),
+        para("A Book of Covenants", "Title"),
+        para("Dedication", "Heading1"), para("For my teachers."),
+        para("Preface", "Heading1"), para(LONG),
+        para("Chapter One", "Heading1"), para(LONG),
+        para("Chapter Two", "Heading1"), para(LONG)])
+
+    def build(numbers):
+        ex = Exporter([path], default_profile(), {"page_numbers": numbers})
+        try:
+            doc = ex.build()
+            start = {"".join(r.text for r in st.paragraphs[0].runs): st.pages[0]
+                     for st in doc.stories if st.paragraphs}
+            assert not check(write_idml(doc, os.path.join(TMP, "numbering.idml")))
+            return doc, start, page_names(doc)
+        finally:
+            ex.cleanup()
+    doc, start, names = build({})
+    half = doc.stories[1].pages[0]               # the half-title, after the endorsements
+    assert half > 0 and names[half] == "i" and names[half + 2] == "iii"
+    assert names[start["Preface"]] == "ix"       # dedication v, contents vii
+    assert names[start["Chapter One"]] == "1"
+    assert doc.page_masters[start["Endorsements"]] == "D-Display"
+    doc, start, names = build({"Endorsements": "shown", "Dedication": "shown",
+                               "Preface": "hidden", "Chapter Two": "roman"})
+    assert names[0] == "i"                       # endorsements counted now
+    assert doc.page_masters[start["Dedication"]] == "F-Display"
+    assert doc.page_masters[start["Preface"]] == "NB-Opener"
+    nb = [m for m in doc.masters if m.name == "NB-Opener"][0]
+    assert not [f for f in nb.frames if f.key == "folio"]
+    assert names[start["Chapter Two"]] == "i" and names[start["Chapter One"]] == "1"
+    assert frontmatter.auto_numbering("display", "endorsements") == "outside"
+
+
 if __name__ == "__main__":
     run_tests(globals())
